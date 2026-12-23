@@ -1,0 +1,28 @@
+Package: resqprot
+Title: Combined approach to analyze proteins for abundance while rescueing those with detection differences
+Version: 0.5
+Date: 2026-12-21
+Authors@R: c(
+    person("Jason", "Sinnwell", email = "sinnwell.jason@mayo.edu", role = c("aut", "cre")),
+    person("Xuemei", "Song", role="aut"),
+    person("Akhilesh", "Pandey", role="ctb"),
+    person("Saurabh", "Baheti", role="ctb"),    
+    person("Rex", "Devasahayam Arokia Balaya", role="ctb"))
+Description: Combined test  for detection and abundance in proteomics
+Suggests:
+    rmarkdown
+Depends:
+    R (>= 4.2.0),
+    stats (>= 3.4.0)
+Imports:
+    utils (>= 3.4.0),
+    proDA,
+    brglm2,
+    dplyr,
+    ggplot2,
+    ggrepel
+VignetteBuilder: knitr
+License: GPL (>= 2)
+RoxygenNote: 7.3.2
+LazyData: true
+Encoding: UTF-8

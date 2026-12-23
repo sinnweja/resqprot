@@ -1,0 +1,144 @@
+---
+title: "Introduction for ResQProt package"
+author: "Xuemei Song and Jason Sinnwell"
+output:
+  rmarkdown::html_vignette:
+    toc: yes
+    toc_depth: 2
+vignette: |
+  %\VignetteIndexEntry{Intro_resque}
+  %\VignetteEncoding{UTF-8}
+  %\VignetteEngine{knitr::rmarkdown}
+---
+
+
+```{r, setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, tidy.opts=list(width.cutoff=100), tidy=TRUE, comment=NA)
+options(width=130, max.print=1000)
+
+```
+
+```{r, loadlibs, message=FALSE}
+library(knitr)
+library(proDA)
+library(dplyr)
+#library(resqprot)
+devtools::load_all("../")
+library(ggplot2)
+library(ggrepel)
+
+```
+
+## Simulate Data
+
+```{r, simulatedata}
+nprot <- 200
+sim.effect <- c(2)
+set.seed(101010)
+sim.N20 <- proDA::generate_synthetic_data(n_proteins=nprot,
+                     n_conditions=2,effect_size=sim.effect, n_replicates=20,
+                     dropout_curve_position=20.5, dropout_curve_scale= -2)
+
+simprot20 <- t(sim.N20$Y)
+case20 <- 1*grepl("Condition_2",sim.N20$group)
+
+```
+
+## Detection plot
+
+```{r, detectplot, fig.height=10, fig.width=10}
+detect_plot(simprot20, case=case20)
+```
+
+## Normalization Steps
+
+```{r, normsteps}
+## make a raw, un-log2 version of the data
+simprot20.raw <- 2^simprot20
+
+## median normalization
+simprot.norm <- t(proDA::median_normalization(t(simprot20)))
+```
+
+Show figures of raw, log2, and normalized side by side
+
+```{r, plotabund, fig.height=10, fig.width=14}
+par(mfrow=c(1,3), mar=c(4,4,1,1))
+boxplot(t(simprot20.raw), col=heat.colors(nrow(simprot.norm)), main="raw")
+boxplot(t(simprot20), col=heat.colors(nrow(simprot20)), main="log2")
+boxplot(t(simprot.norm), col=heat.colors(nrow(simprot.norm)), main="log2-norm")
+```
+
+
+Run resque
+====================
+
+Run with *proDA* as the abundance method, and default *brglm2* as detection test.
+
+```{r, resqproda}
+
+n.minobs <- mindetect(ncase=sum(case20==1), ncontrol=sum(case20==0), pval=0.05)
+n.minobs
+set.seed(1010)
+resq.m5 <- resque(simprot20, case=case20, minobs.det=n.minobs, minobs.abund=6)
+resq.sort <- resq.m5 %>% arrange(cct_p) %>% slice(1:10) %>% format(digits=2)
+knitr::kable(resq.sort[1:10,])
+```
+
+
+Plotting results
+=================
+
+## Histogram plots of individual proteins
+
+```{r, indivplots, fig.width=10, fig.height=10}
+library(ggpubr)
+p197 <- abund_plot(simprot.norm[,197], group=case20, pname="protein190")
+p192 <- abund_plot(simprot.norm[,192], group=case20, pname="protein192")
+p183 <- abund_plot(simprot.norm[,183], group=case20, pname="protein181")
+p193 <- abund_plot(simprot.norm[,193], group=case20, pname="protein199")
+
+ggarrange(p197, p192, p183, p193, nrow=2,ncol=2, common.legend=TRUE)
+
+```
+
+## Volcano Plot
+
+the fold-change for the abundance test is plotted on x-axis, and abund_p on y-axis,
+with annotation from the detection-based test by colors.
+
+```{r, volcanoplot, fig.width=8, fig.height=10}
+
+volcano_plot(resq.m5, pcut.label=.005, add.label=TRUE)
+
+```
+
+## Resque with GLM logistic regression
+
+Run with the abundance test as a generalized linear model, in this case a simple linear regression
+with the missing proteins imputed at 0.8 of the lowest observed value.
+
+```{r, glmimp}
+resq.glm.i8 <- resque(simprot20, case=case20, minobs.det=n.minobs, minobs.abund=6,
+method.abund="glm", glm.imp.level=0.8)
+```
+
+## Top results by GLM
+
+```{r, topglm2, results='asis'}
+resq.glm.sort <- resq.glm.i8 %>% arrange(cct_p) %>% format(digits=3)
+knitr::kable(resq.glm.sort[1:10,])
+```
+
+## Volcano Plot (glm)
+
+```{r, volcanoglm, fig.width=8, fig.height=8}
+volcano_plot(resq.glm.i8, pcut.label=.1, add.label=TRUE)
+
+```
+
+## Session
+
+```{r, sess}
+sessionInfo()
+```
